@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Donat Do'kon</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0c1420;
+      --card: #152236;
+      --card-active: #1c3150;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #263b59;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .header { text-align: center; margin-bottom: 16px; }
+    .header h1 { margin: 0; font-size: 22px; }
+    .header p { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+    .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .game-btn {
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .game-btn.active { border-color: var(--accent); background: var(--card-active); }
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .box-title { font-size: 14px; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+    .packages { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .pkg {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      text-align: center;
+      cursor: pointer;
+    }
+    .pkg.active { border-color: var(--accent); background: var(--card-active); }
+    .pkg-name { font-weight: 700; font-size: 15px; }
+    .pkg-price { color: #4ade80; font-size: 13px; margin-top: 4px; }
+    .copy-btn {
+      width: 100%;
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #06101c;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .note { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>⚡ DONAT DO'KON</h1>
+    <p>Tez va ishonchli buyurtma</p>
+  </div>
+
+  <div class="games" id="games"></div>
+
+  <div class="box">
+    <div class="box-title" id="idTitle">1. O'yin ID</div>
+    <input type="text" id="playerId" placeholder="ID yoki Login kiriting..." />
+  </div>
+
+  <div class="box">
+    <div class="box-title">2. Paketni tanlang</div>
+    <div class="packages" id="packages"></div>
+  </div>
+
+  <div class="box">
+    <div class="box-title">3. To'lov kartasi</div>
+    <div id="cardNum" style="font-size:16px;font-weight:700;">9860 3566 4126 1579</div>
+    <div id="cardHolder" style="color:#94a3b8;font-size:13px;margin-top:4px;">Nishanov.Sh</div>
+    <button class="copy-btn" onclick="copyCard()">📋 Kartani nusxalash</button>
+  </div>
+
+  <button class="submit-btn" onclick="sendOrder()">✅ Buyurtma berish</button>
+  <div class="note">Buyurtma bosilgach admin chatiga o'tasiz — chek rasmini o'sha yerda yuboring.</div>
+
+  <script>
+    const CONFIG = {
+      adminUsername: "rusmax_ecs",
+      cardNumber: "9860 3566 4126 1579",
+      cardHolder: "Nishanov.Sh",
+      games: {
+        "Free Fire": [
+          { name: "LITE 💎", price: "5 000 so'm" },
+          { name: "HAFTALIK 💎", price: "19 000 so'm" },
+          { name: "110 💎", price: "10 500 so'm" },
+          { name: "341 💎", price: "31 500 so'm" }
+        ],
+        "PUBG UC": [
+          { name: "60 UC", price: "13 000 so'm" },
+          { name: "120 UC", price: "26 000 so'm" },
+          { name: "325 UC", price: "65 000 so'm" },
+          { name: "660 UC", price: "130 000 so'm" }
+        ],
+        "Roblox": [
+          { name: "80 Robux", price: "16 000 so'm" },
+          { name: "400 Robux", price: "75 000 so'm" }
+        ]
+      }
+    };
+
+    const tg = window.Telegram?.WebApp;
+    tg?.expand();
+
+    let currentGame = Object.keys(CONFIG.games)[0];
+    let selectedPkg = CONFIG.games[currentGame][0];
+
+    document.getElementById("cardNum").textContent = CONFIG.cardNumber;
+    document.getElementById("cardHolder").textContent = CONFIG.cardHolder;
+
+    function renderGames() {
+      const wrap = document.getElementById("games");
+      wrap.innerHTML = "";
+      Object.keys(CONFIG.games).forEach(game => {
+        const btn = document.createElement("button");
+        btn.className = "game-btn" + (game === currentGame ? " active" : "");
+        btn.textContent = game;
+        btn.onclick = () => {
+          currentGame = game;
+          selectedPkg = CONFIG.games[game][0];
+          document.getElementById("idTitle").textContent = `1. ${game} ID`;
+          renderGames();
+          renderPackages();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderPackages() {
+      const wrap = document.getElementById("packages");
+      wrap.innerHTML = "";
+      CONFIG.games[currentGame].forEach(pkg => {
+        const div = document.createElement("div");
+        div.className = "pkg" + (pkg === selectedPkg ? " active" : "");
+        div.innerHTML = `<div class="pkg-name">${pkg.name}</div><div class="pkg-price">${pkg.price}</div>`;
+        div.onclick = () => {
+          selectedPkg = pkg;
+          renderPackages();
+        };
+        wrap.appendChild(div);
+      });
+    }
+
+    function copyCard() {
+      navigator.clipboard?.writeText(CONFIG.cardNumber.replace(/\s+/g, ""));
+      alert("Karta raqami nusxalandi!");
+    }
+
+    function sendOrder() {
+      const playerId = document.getElementById("playerId").value.trim();
+      if (!playerId) {
+        alert("Avval ID yoki Login kiriting!");
+        return;
+      }
+      const text =
+        `🆕 Yangi buyurtma!\n` +
+        `🎮 O'yin: ${currentGame}\n` +
+        `🆔 ID: ${playerId}\n` +
+        `📦 Paket: ${selectedPkg.name} (${selectedPkg.price})\n` +
+        `💳 Karta: ${CONFIG.cardNumber}\n` +
+        `📎 To'lov chekini shu yerga yuboring.`;
+
+      const url = `https://t.me/${CONFIG.adminUsername}?text=${encodeURIComponent(text)}`;
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(url);
+      } else {
+        window.open(url, "_blank");
+      }
+    }
+
+    renderGames();
+    renderPackages();
+  </script>
+</body>
+</html>
